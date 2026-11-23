@@ -58,7 +58,6 @@ _Avoid_: mixing reasoning into content.
 
 **Reasoning item**:
 An opaque token a gateway (smolayer) mints for one step of a provider's reasoning, streamed as `delta.reasoning_items` and collected verbatim on `AssistantMessage.ReasoningItems`, winning leg only. The caller echoes them back as `reasoning_items` on the replayed assistant message so the provider need not re-reason; the library never reads them. No event fires for one: a failed leg's tokens would name a provider that did not answer.
-_Diverges from Python_: Python has no reasoning items.
 _Avoid_: encrypted content, thinking block.
 
 **Reasoning effort**:

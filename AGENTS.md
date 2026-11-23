@@ -14,10 +14,12 @@ Chat is **never-throw**: `Stream` and `Ask` report operational failure on the re
 
 **Extreme minimalism.** Scope is frozen at chat + embeddings over the OpenAI-compat wire: no new modalities, no native provider transports, and no new API surface without a consumer to exercise it. Tool calling and the `WithExtraBody` escape hatch follow the design recorded in the Python repo; JSON mode is absorbed by the escape hatch and needs no code.
 
-Canonical doctrine lives in the Python repo — read before proposing features. It is canonical **except where the Divergences section below says otherwise**:
-- `../smolllm/docs/adr/0001-extreme-minimalism.md` — scope freeze
+**Go is the canonical implementation of fallback-chain semantics**: never-throw, `Classify`/`Disposition`, commit-on-output, all-legs error reporting, `reasoning_items`. The Python port follows only the extensions visible through the gateway (smolllm-server); it never leads. Scope doctrine still lives in the Python repo — read before proposing features:
+- `../smolllm/docs/adr/0001-extreme-minimalism.md` — scope freeze; Chat Completions is the only wire, every other wire and every login stays in smolayer (Mac only), smolllm-server is the single front door
 - `../smolllm/docs/adr/0002-token-only-accounting.md` — usage stops at tokens; cost is the caller's concern
 - `../smolllm/docs/DEFERRED.md` — recorded designs (incl. Go specifics) awaiting a real use case
+
+**Conformance suite.** `smolllm/testdata/smolayer/` holds Chat Completions SSE recorded from smolayer plus expected text, tool calls, reasoning items and usage (derived from the bytes with jq, see its README). `TestSmolayerFixturesConform` replays it. The Python repo keeps a byte-identical copy under `tests/fixtures/smolayer/` and replays it with the same expectations; change one, change both (`diff -r`).
 
 ## Divergences from the Python doctrine
 
