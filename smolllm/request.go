@@ -18,17 +18,22 @@ import (
 var versionSuffixRE = regexp.MustCompile(`/v\d+$`)
 
 type chatCompletionRequest struct {
-	Messages        []openai.ChatCompletionMessageParamUnion `json:"messages"`
-	Model           string                                   `json:"model"`
-	Stream          bool                                     `json:"stream"`
-	StreamOptions   *streamOptions                           `json:"stream_options,omitempty"`
-	Temperature     *float64                                 `json:"temperature,omitempty"`
-	TopP            *float64                                 `json:"top_p,omitempty"`
-	MaxTokens       *int                                     `json:"max_tokens,omitempty"`
-	Stop            []string                                 `json:"stop,omitempty"`
-	Seed            *int                                     `json:"seed,omitempty"`
-	ReasoningEffort *string                                  `json:"reasoning_effort,omitempty"`
-	Tools           []toolWire                               `json:"tools,omitempty"`
+	Messages      []openai.ChatCompletionMessageParamUnion `json:"messages"`
+	Model         string                                   `json:"model"`
+	Stream        bool                                     `json:"stream"`
+	StreamOptions *streamOptions                           `json:"stream_options,omitempty"`
+	Temperature   *float64                                 `json:"temperature,omitempty"`
+	TopP          *float64                                 `json:"top_p,omitempty"`
+	MaxTokens     *int                                     `json:"max_tokens,omitempty"`
+	// MaxCompletionTokens carries the Output budget to OpenAI itself, which
+	// refuses max_tokens for its reasoning models (400 unsupported_parameter,
+	// gpt-6.2-astra, 2026-12-04). Other providers keep max_tokens: Gemini's
+	// OpenAI-compat endpoint does not document the newer field.
+	MaxCompletionTokens *int       `json:"max_completion_tokens,omitempty"`
+	Stop                []string   `json:"stop,omitempty"`
+	Seed                *int       `json:"seed,omitempty"`
+	ReasoningEffort     *string    `json:"reasoning_effort,omitempty"`
+	Tools               []toolWire `json:"tools,omitempty"`
 }
 
 // toolWire is the OpenAI-compatible shape of a Tool. Parameters passes through
@@ -159,18 +164,24 @@ func buildRequestPayload(
 		streamOpts = &streamOptions{IncludeUsage: true}
 	}
 
+	maxTokens, maxCompletionTokens := options.MaxTokens, (*int)(nil)
+	if providerName == providerOpenAI {
+		maxTokens, maxCompletionTokens = nil, options.MaxTokens
+	}
+
 	payload := chatCompletionRequest{
-		Messages:        messages,
-		Model:           modelName,
-		Stream:          true,
-		StreamOptions:   streamOpts,
-		Temperature:     options.Temperature,
-		TopP:            options.TopP,
-		MaxTokens:       options.MaxTokens,
-		Stop:            options.Stop,
-		Seed:            options.Seed,
-		ReasoningEffort: normalizedReasoningEffort,
-		Tools:           encodeTools(turn.Tools),
+		Messages:            messages,
+		Model:               modelName,
+		Stream:              true,
+		StreamOptions:       streamOpts,
+		Temperature:         options.Temperature,
+		TopP:                options.TopP,
+		MaxTokens:           maxTokens,
+		MaxCompletionTokens: maxCompletionTokens,
+		Stop:                options.Stop,
+		Seed:                options.Seed,
+		ReasoningEffort:     normalizedReasoningEffort,
+		Tools:               encodeTools(turn.Tools),
 	}
 
 	body, err := json.Marshal(payload)

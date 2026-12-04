@@ -74,9 +74,29 @@ func TestBuildRequestPayloadWithCommonGenerationParams(t *testing.T) {
 
 	var payload map[string]any
 	require.NoError(t, json.Unmarshal(body, &payload))
-	assert.InDelta(t, 128, payload["max_tokens"], 1e-9)
+	// OpenAI answers max_tokens with 400 "Use 'max_completion_tokens' instead"
+	// for gpt-6.x (captured 2026-12-04).
+	assert.InDelta(t, 128, payload["max_completion_tokens"], 1e-9)
+	assert.NotContains(t, payload, "max_tokens")
 	assert.Equal(t, []any{testStopEnd, testStopStop}, payload["stop"])
 	assert.InDelta(t, 42, payload["seed"], 1e-9)
+}
+
+func TestBuildRequestPayloadKeepsMaxTokensOffOpenAI(t *testing.T) {
+	t.Parallel()
+	maxTokens := 128
+	options := chatOptions(true)
+	options.MaxTokens = &maxTokens
+	_, body, _, err := buildRequestPayload(
+		RequestFromString("hello"), "gemini-3.5-flash", providerGemini,
+		"https://generativelanguage.googleapis.com", nil, options,
+	)
+	require.NoError(t, err)
+
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(body, &payload))
+	assert.InDelta(t, 128, payload["max_tokens"], 1e-9)
+	assert.NotContains(t, payload, "max_completion_tokens")
 }
 
 func TestBuildRequestPayloadCanOmitStreamOptions(t *testing.T) {

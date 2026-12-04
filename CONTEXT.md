@@ -38,7 +38,7 @@ Normalized reason a turn ended: `stop`, `length`, `tool_use`, `error`, `aborted`
 _Avoid_: conflating with FinishReason.
 
 **Output budget**:
-The `max_tokens` cap a caller declares on completion length. Application knowledge — the library never injects one; unset means the provider's own default applies.
+The `max_tokens` cap a caller declares on completion length. Application knowledge — the library never injects one; unset means the provider's own default applies. Sent as `max_completion_tokens` to provider `openai`, which refuses `max_tokens` for its reasoning models; as `max_tokens` everywhere else.
 _Diverges from Python_: tool calls truncated at a declared budget end the call with `length`, because every leg cuts at the same place; Python fails the leg on any truncation. Without a declared budget Go fails the leg too.
 _Avoid_: implying a library-side default exists.
 
