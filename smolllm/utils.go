@@ -40,22 +40,28 @@ func estimateTokens(text string) int {
 	return len(text) / 4
 }
 
-func formatMetrics(modelName string, inputTokens, outputTokens int, total time.Duration, ttft time.Duration) string {
-	totalTokens := inputTokens + outputTokens
+// formatMetrics renders the per-call log line. ↑ is the whole prompt, cached
+// tokens included, so it matches the prompt_tokens a client is told; the cached
+// share follows when there is one.
+func formatMetrics(modelName string, usage Usage, total time.Duration, ttft time.Duration) string {
 	tokPerSec := 0
-	if total > 0 && outputTokens > 0 {
-		tokPerSec = int(float64(outputTokens) / total.Seconds())
+	if total > 0 && usage.Output > 0 {
+		tokPerSec = int(float64(usage.Output) / total.Seconds())
 	}
 
 	var builder strings.Builder
 	builder.WriteString("📊")
 	builder.WriteString(modelName)
 	builder.WriteString(" ")
-	builder.WriteString(strconv.Itoa(totalTokens))
+	builder.WriteString(strconv.Itoa(usage.Total))
 	builder.WriteString("tok (↑")
-	builder.WriteString(strconv.Itoa(inputTokens))
+	builder.WriteString(strconv.Itoa(usage.Input + usage.CacheRead))
+	if usage.CacheRead > 0 {
+		builder.WriteString(" cached ")
+		builder.WriteString(strconv.Itoa(usage.CacheRead))
+	}
 	builder.WriteString(" ↓")
-	builder.WriteString(strconv.Itoa(outputTokens))
+	builder.WriteString(strconv.Itoa(usage.Output))
 	builder.WriteString(")")
 
 	if ttft >= 0 {

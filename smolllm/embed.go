@@ -250,7 +250,7 @@ func (c *Client) embedOnce(
 		usage = newUsage(apiResp.Usage.PromptTokens, 0, 0, 0, false)
 	}
 	opts.Logger.Info(
-		formatMetrics(modelName, usage.Input, 0, total, 0),
+		formatMetrics(modelName, usage, total, 0),
 		"model", modelName,
 	)
 

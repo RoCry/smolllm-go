@@ -369,7 +369,7 @@ func (c *Client) attemptLeg(
 
 	total := time.Since(exec.start)
 	opts.Logger.Info(
-		formatMetrics(exec.call.ModelName, usage.Input, usage.Output, total, outcome.ttft),
+		formatMetrics(exec.call.ModelName, usage, total, outcome.ttft),
 		"model", exec.call.ModelName,
 	)
 

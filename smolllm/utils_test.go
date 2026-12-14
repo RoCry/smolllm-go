@@ -3,6 +3,7 @@ package smolllm
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -330,4 +331,15 @@ func TestHasVersionSuffix(t *testing.T) {
 			assert.Equal(t, tc.want, hasVersionSuffix(tc.url))
 		})
 	}
+}
+
+// A cached prompt logged only its uncached remainder as ↑ (10462 where the
+// client was told 27358), so the whole input could not be read off the line.
+func TestFormatMetricsReportsTheWholePromptAndItsCachedShare(t *testing.T) {
+	t.Parallel()
+	cached := formatMetrics("m", newUsage(10462, 40, 16896, 0, false), 2*time.Second, -1)
+	assert.Equal(t, "📊m 27398tok (↑27358 cached 16896 ↓40) | 🐎20tok/s | ⌛2.0s", cached)
+
+	uncached := formatMetrics("m", newUsage(100, 40, 0, 0, false), 2*time.Second, -1)
+	assert.Equal(t, "📊m 140tok (↑100 ↓40) | 🐎20tok/s | ⌛2.0s", uncached)
 }
