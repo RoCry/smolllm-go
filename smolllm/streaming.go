@@ -22,6 +22,7 @@ func (d delta) IsEmpty() bool { return d.Content == "" && d.Reasoning == "" }
 
 type streamDelta struct {
 	Content          *string         `json:"content"`
+	Refusal          string          `json:"refusal"`
 	ReasoningContent *string         `json:"reasoning_content"` // DeepSeek, vLLM, LiteLLM
 	Reasoning        *string         `json:"reasoning"`         // Ollama
 	ToolCalls        []toolCallDelta `json:"tool_calls"`
@@ -196,8 +197,10 @@ func parseChunkLine(
 		sink.reasoningItems(streamed.ReasoningItems)
 	}
 
-	content := ""
-	if streamed.Content != nil {
+	// A refusal is visible answer text. Prefer content when a gateway fills
+	// both fields, so a mirrored refusal never appears twice.
+	content := streamed.Refusal
+	if streamed.Content != nil && *streamed.Content != "" {
 		content = *streamed.Content
 	}
 	reasoning := extractReasoning(streamed)

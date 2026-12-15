@@ -297,6 +297,9 @@ func (c *Client) attemptLeg(
 
 	fail := func(cause error, outcome *legOutcome) (Attempt, *LegError) {
 		leg := newLegError(exec.call, model, retry, cause)
+		if opts.StopOnEmpty && errors.Is(cause, ErrEmptyResponse) {
+			leg.Disposition = DispositionAbort
+		}
 		return failedAttempt(exec.call, retry, leg, exec.start, outcome), leg
 	}
 
@@ -394,7 +397,7 @@ func guardResponse(
 	// An assistant turn that only requests tool calls carries no text, but it is
 	// a complete, useful response.
 	if trimmed == "" && strings.TrimSpace(reasoning) == "" && len(outcome.toolCalls) == 0 {
-		return fmt.Errorf("model %q returned empty response", call.Model)
+		return fmt.Errorf("model %q returned %w", call.Model, ErrEmptyResponse)
 	}
 
 	// Reasoning spent the whole output budget before any answer was emitted. An

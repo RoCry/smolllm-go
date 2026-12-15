@@ -198,3 +198,47 @@ func TestClassifyHonorsShouldRetryFalse(t *testing.T) {
 		Classify(&HTTPError{StatusCode: http.StatusBadRequest, Body: "x", NoRetry: true}),
 		"a malformed request stays chain-global whatever the header says")
 }
+
+func TestRefusalIsAnAnswerAndDoesNotFallBack(t *testing.T) {
+	t.Parallel()
+	srv, _, fallback := fallbackServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeFakeResponse(t, w,
+			`data: {"choices":[{"delta":{"content":null,"refusal":"I cannot "}}]}`+"\n\n",
+			`data: {"choices":[{"delta":{"refusal":"help"}}]}`+"\n\n",
+			`data: {"choices":[{"delta":{"content":"","refusal":"."},"finish_reason":"stop"}]}`+"\n\n",
+			"data: [DONE]\n\n",
+		)
+	})
+
+	events, msg := collect(Stream(context.Background(), RequestFromString("hi"),
+		WithModel("openai/model-a,gemini/model-b"),
+		withTestProvider(srv.URL+"/", "test-key"),
+	))
+	requireAnswered(t, msg)
+	assert.Zero(t, fallback.Load())
+	assert.Equal(t, "I cannot help.", deltaText(events, EventTextDelta))
+	assert.Equal(t, "I cannot help.", msg.Content)
+}
+
+func TestStopOnEmptyReportsTerminalAttempt(t *testing.T) {
+	t.Parallel()
+	srv, _, fallback := fallbackServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeChatSuccess(t, w, "", "stop")
+	})
+	var seen Disposition
+	msg := Ask(context.Background(), RequestFromString("hi"),
+		WithModel("openai/model-a,gemini/model-b"),
+		withTestProvider(srv.URL+"/", "test-key"),
+		WithStopOnEmpty(true),
+		WithHook(func(a Attempt) {
+			if a.Err != nil {
+				seen = a.Err.Disposition
+			}
+		}),
+	)
+	require.Len(t, msg.Attempts, 1)
+	require.ErrorIs(t, msg.Attempts[0].Err, ErrEmptyResponse)
+	assert.Equal(t, DispositionAbort, seen)
+	assert.Zero(t, fallback.Load())
+}

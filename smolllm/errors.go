@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// ErrEmptyResponse identifies a completed turn without text, reasoning or tool calls.
+var ErrEmptyResponse = errors.New("empty response")
+
 // HTTPError represents a non-2xx response from an LLM provider.
 type HTTPError struct {
 	StatusCode int

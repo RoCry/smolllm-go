@@ -62,6 +62,11 @@ func TestProcessChunkLine(t *testing.T) {
 		expected delta
 	}{
 		{"delta", `data: {"choices":[{"delta":{"content":"hello"}}]}`, delta{Content: "hello", Reasoning: ""}},
+		{
+			"content takes precedence over refusal",
+			`data: {"choices":[{"delta":{"content":"answer","refusal":"also set"}}]}`,
+			delta{Content: "answer", Reasoning: ""},
+		},
 		{"done", "data: [DONE]", delta{Content: "", Reasoning: ""}},
 		{
 			"reasoning_content (DeepSeek)",

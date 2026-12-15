@@ -61,6 +61,8 @@ type Options struct {
 	Logger *slog.Logger
 	// Hook is called after each LLM call attempt with usage and error details.
 	Hook func(Attempt)
+	// StopOnEmpty ends the chain when a completed turn has no usable output.
+	StopOnEmpty bool
 	// MinOutputTokens rejects responses shorter than this (estimated tokens).
 	// Helps detect context window overflow where models return near-empty output.
 	// Only applies when input > 1000 tokens. 0 = disabled (default).
@@ -99,6 +101,7 @@ func defaultOptions() Options {
 		HTTPClient:        nil,
 		Logger:            newDefaultLogger(),
 		Hook:              nil,
+		StopOnEmpty:       false,
 		MinOutputTokens:   0,
 		Dimensions:        0,
 		ExtraBody:         nil,
@@ -420,6 +423,12 @@ func WithLogger(logger *slog.Logger) Option {
 	return func(o *Options) {
 		o.Logger = logger
 	}
+}
+
+// WithStopOnEmpty prevents a blank completion from spending another model call.
+// Other failures, including provider overload, keep their usual fallback policy.
+func WithStopOnEmpty(stop bool) Option {
+	return func(o *Options) { o.StopOnEmpty = stop }
 }
 
 // WithHook registers the per-attempt observation callback. It fires live, as
