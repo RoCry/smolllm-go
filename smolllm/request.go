@@ -188,12 +188,17 @@ func buildRequestPayload(
 	if err != nil {
 		return "", nil, 0, fmt.Errorf("encode request: %w", err)
 	}
+	url := buildRequestURL(baseURL, providerName)
+	if isGeminiEndpoint(providerName, url) {
+		if body, err = fillGeminiThoughtSignatures(body); err != nil {
+			return "", nil, 0, err
+		}
+	}
 	body, err = mergeExtraBody(body, options.ExtraBody)
 	if err != nil {
 		return "", nil, 0, err
 	}
 
-	url := buildRequestURL(baseURL, providerName)
 	return url, body, estimateTokens(string(body)), nil
 }
 

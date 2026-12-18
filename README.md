@@ -322,6 +322,12 @@ Notes:
   so key on `StopReason == StopReasonToolUse`, which accounts for that.
 - Unknown provider keys on a call (e.g. Gemini's thought signature) are kept and
   replayed, so multi-turn tool loops stay lossless.
+- Gemini rejects a replayed call that carries no thought signature (400), which
+  is every call another leg issued. On a request to Gemini (provider `gemini`,
+  or any provider whose base URL is `generativelanguage.googleapis.com`), a
+  replayed tool-call turn with no signature on any call gets Gemini's dummy
+  `skip_thought_signature_validator` on each call. A real signature is never
+  touched, and no other provider receives the field.
 - A model that rejects `tools` fails its leg and the fallback chain advances; a
   model that ignores them answers in prose.
 - `AttachReasoning(msg, reasoning)` replays reasoning on an assistant message
