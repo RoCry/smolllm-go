@@ -43,6 +43,17 @@ func TestParseUsageReadsEveryProviderSpelling(t *testing.T) {
 			want: newUsage(10, 40, 0, 25, false),
 		},
 		{
+			name:  "gemini leaves its thinking out of completion_tokens",
+			frame: `{"prompt_tokens":4296,"completion_tokens":640,"total_tokens":7699}`,
+			want:  newUsage(4296, 3403, 0, 2763, false),
+		},
+		{
+			name: "a provider that lists reasoning is taken at its word",
+			frame: `{"prompt_tokens":10,"completion_tokens":40,"total_tokens":60,` +
+				`"completion_tokens_details":{"reasoning_tokens":25}}`,
+			want: newUsage(10, 40, 0, 25, false),
+		},
+		{
 			name: "deepseek wins when both cache spellings appear",
 			frame: `{"prompt_tokens":100,"completion_tokens":5,"prompt_cache_hit_tokens":60,` +
 				`"prompt_tokens_details":{"cached_tokens":10}}`,
@@ -64,7 +75,7 @@ func TestParseUsageReadsEveryProviderSpelling(t *testing.T) {
 
 			got := parseUsage(chunk)
 			assert.Equal(t, tt.want, got)
-			// Total is derived, never taken from the provider.
+			// Total is always the sum of the parts.
 			assert.Equal(t, got.Input+got.Output+got.CacheRead, got.Total)
 			assert.False(t, got.Estimated)
 		})

@@ -5,6 +5,7 @@ package smolllm
 type usageChunk struct {
 	PromptTokens     int `json:"prompt_tokens"`
 	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
 	// PromptCacheHitTokens is DeepSeek's spelling of the cached prompt count.
 	PromptCacheHitTokens    int                      `json:"prompt_cache_hit_tokens"`
 	PromptTokensDetails     *promptTokensDetails     `json:"prompt_tokens_details"`
@@ -43,7 +44,17 @@ func (u usageChunk) reasoningTokens() int {
 	if u.CompletionTokensDetails != nil {
 		return u.CompletionTokensDetails.ReasoningTokens
 	}
-	return 0
+	return u.unlistedReasoningTokens()
+}
+
+// unlistedReasoningTokens is what Gemini's OpenAI endpoint bills as thinking:
+// it leaves the thoughts out of completion_tokens and sends no details, so they
+// show only as the part of total_tokens that the other two do not explain.
+func (u usageChunk) unlistedReasoningTokens() int {
+	if u.CompletionTokensDetails != nil {
+		return 0
+	}
+	return max(0, u.TotalTokens-u.PromptTokens-u.CompletionTokens)
 }
 
 // parseUsage converts a provider usage frame into a Usage. Providers report
@@ -56,7 +67,8 @@ func parseUsage(chunk usageChunk) Usage {
 		// A provider whose counts disagree must not produce a negative Input.
 		input = 0
 	}
-	return newUsage(input, chunk.CompletionTokens, cacheRead, chunk.reasoningTokens(), false)
+	output := chunk.CompletionTokens + chunk.unlistedReasoningTokens()
+	return newUsage(input, output, cacheRead, chunk.reasoningTokens(), false)
 }
 
 // estimateUsage builds a heuristic Usage for a provider that sent no usage
