@@ -205,8 +205,10 @@ func Classify(err error) Disposition {
 // legLocalParams are the OpenAI-style `error.param` values that blame the leg,
 // not the request: `model` is this provider's catalogue or login (smolayer names
 // it for an unknown or logged-out provider), `response_format` a format this
-// provider cannot honour (smolayer's WorkBuddy and Qoder refuse json_object).
-var legLocalParams = map[string]bool{"model": true, "response_format": true}
+// provider cannot honour (smolayer's WorkBuddy and Qoder refuse json_object),
+// `reasoning_effort` a setting this model does not take as asked (OpenAI refuses
+// it beside function tools on some models).
+var legLocalParams = map[string]bool{"model": true, "response_format": true, "reasoning_effort": true}
 
 // legLocalCodes are the OpenAI `error.code` values that blame the leg: a
 // parameter or value this model does not take, a model this provider does not

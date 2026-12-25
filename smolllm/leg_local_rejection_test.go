@@ -27,6 +27,11 @@ const openAIUnsupportedParameter = `{"error":{"message":"Unsupported parameter: 
 	`supported with this model. Use 'max_completion_tokens' instead.","type":"invalid_request_error",` +
 	`"param":"max_tokens","code":"unsupported_parameter"}}`
 
+// OpenAI refusing function tools beside reasoning_effort: the message as
+// production logged it (shortened), no `code` to advance on.
+const openAIReasoningEffortRefusal = `{"error":{"message":"Function tools with reasoning_effort are not ` +
+	`supported","type":"invalid_request_error","param":"reasoning_effort","code":null}}`
+
 func TestClassifyBadRequestBodies(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -37,6 +42,7 @@ func TestClassifyBadRequestBodies(t *testing.T) {
 		{"smolayer response_format refusal", smolayerFormatRefusal, DispositionAdvance},
 		{"smolayer qoder not logged in", smolayerQoderLoggedOut, DispositionAdvance},
 		{"openai unsupported parameter", openAIUnsupportedParameter, DispositionAdvance},
+		{"openai reasoning_effort refusal", openAIReasoningEffortRefusal, DispositionAdvance},
 		{"smolayer missing messages", smolayerNoMessages, DispositionAbort},
 	}
 	for _, tt := range tests {
@@ -61,6 +67,7 @@ func TestAskBadRequestFailover(t *testing.T) {
 	}{
 		{"response_format refusal advances", smolayerFormatRefusal, 1},
 		{"logged-out provider advances", smolayerQoderLoggedOut, 1},
+		{"reasoning_effort refusal advances", openAIReasoningEffortRefusal, 1},
 		{"missing messages aborts", smolayerNoMessages, 0},
 	}
 	for _, tt := range tests {
