@@ -226,7 +226,9 @@ bound. Default 600s (the CLI passes 120s).
 
 `WithLegBudget` bounds how long one leg, across all its retries and backoff, may
 wait for a response to start; a spent budget advances. It stops applying once
-the leg streams. Off by default.
+the leg streams. Off by default. `WithLegBudgetFor(spec, d)` gives one leg of
+the chain its own budget, shorter or longer; the others keep `WithLegBudget`.
+Both bound chat legs, not `Embed`.
 
 Failures are classified, and the disposition decides what happens next:
 

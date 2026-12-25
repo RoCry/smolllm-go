@@ -3,6 +3,7 @@ package smolllm
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -128,6 +129,42 @@ func TestAskLegBudgetAdvancesPastAHungProvider(t *testing.T) {
 	assert.Equal(t, int32(1), fallback.Load())
 	require.NotNil(t, events[0].Err)
 	require.ErrorIs(t, events[0].Err, ErrLegBudgetExceeded)
+}
+
+// One leg's own budget cuts that leg and no other: the hung first leg has a
+// short one, the second answers later than that under the chain-wide budget.
+func TestAskLegBudgetForBoundsOnlyItsOwnLeg(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("decode fake provider request: %v", err)
+		}
+		delay := 400 * time.Millisecond
+		if payload["model"] == testModelA {
+			delay = 5 * time.Second
+		}
+		select {
+		case <-r.Context().Done():
+		case <-time.After(delay):
+			writeChatSuccess(t, w, "from "+fmt.Sprint(payload["model"]), "stop")
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	started := time.Now()
+	msg := Ask(context.Background(), RequestFromString("hi"),
+		WithModel("openai/model-a,openai/model-b"),
+		withTestProvider(srv.URL+"/", "test-key"),
+		WithLegBudget(3*time.Second),
+		WithLegBudgetFor("openai/model-a", 100*time.Millisecond),
+	)
+	requireAnswered(t, msg)
+	assert.Equal(t, "from "+testModelB, msg.Content)
+	assert.Less(t, time.Since(started), 2*time.Second, "model-a cost its own budget, not the chain's")
+	require.Len(t, msg.Attempts, 2)
+	require.ErrorIs(t, msg.Attempts[0].Err, ErrLegBudgetExceeded)
+	assert.Contains(t, msg.Attempts[0].Err.Error(), "(100ms)")
 }
 
 func TestAskLegBudgetStopsOnceTheLegStreams(t *testing.T) {

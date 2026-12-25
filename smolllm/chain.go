@@ -184,6 +184,9 @@ func (c *Client) runChain(
 func (c *Client) runLeg(
 	ctx context.Context, req Request, opts Options, model string, state *chainState, legErrors *[]error,
 ) (done bool, disposition Disposition) {
+	// opts is this leg's own copy, so everything below that reads LegBudget sees
+	// the budget of this leg.
+	opts.LegBudget = opts.legBudgetFor(model)
 	var legDeadline time.Time
 	if opts.LegBudget > 0 {
 		legDeadline = time.Now().Add(opts.LegBudget)

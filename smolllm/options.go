@@ -53,6 +53,9 @@ type Options struct {
 	// may wait for a response to start before the chain advances. It stops
 	// applying once a leg streams. Zero disables the bound.
 	LegBudget time.Duration
+	// LegBudgets overrides LegBudget for individual legs, keyed by the exact
+	// model spec the chain names. A leg with no entry uses LegBudget.
+	LegBudgets map[string]time.Duration
 	// RemoveBackticks toggles best-effort markdown fence stripping post-response.
 	RemoveBackticks bool
 	// HTTPClient allows injecting a custom HTTP client implementation.
@@ -97,6 +100,7 @@ func defaultOptions() Options {
 		Timeout:           600 * time.Second,
 		MaxRetries:        defaultMaxRetries,
 		LegBudget:         0,
+		LegBudgets:        nil,
 		RemoveBackticks:   false,
 		HTTPClient:        nil,
 		Logger:            newDefaultLogger(),
@@ -399,6 +403,37 @@ func WithLegBudget(budget time.Duration) Option {
 	return func(o *Options) {
 		o.LegBudget = budget
 	}
+}
+
+// WithLegBudgetFor overrides WithLegBudget for one leg of the chain, matched by
+// its exact model spec as written in WithModel or WithModelSet. Repeatable; a
+// later call for the same spec wins. As for WithLegReasoningEffort, an override
+// naming a spec the chain does not carry is a Validate error. Like
+// WithLegBudget it bounds chat legs only, not Embed.
+func WithLegBudgetFor(model string, budget time.Duration) Option {
+	spec := legSpecKey(model)
+	if spec == "" {
+		panic("WithLegBudgetFor: model must not be empty")
+	}
+	if budget <= 0 {
+		panic("WithLegBudgetFor: budget must be positive")
+	}
+	return func(o *Options) {
+		// Copy on write, as for LegEfforts: never mutate a Client's own map.
+		next := make(map[string]time.Duration, len(o.LegBudgets)+1)
+		maps.Copy(next, o.LegBudgets)
+		next[spec] = budget
+		o.LegBudgets = next
+	}
+}
+
+// legBudgetFor returns the budget of one leg: its own override when
+// WithLegBudgetFor registered one, otherwise the chain-wide WithLegBudget.
+func (o Options) legBudgetFor(model string) time.Duration {
+	if budget, ok := o.LegBudgets[legSpecKey(model)]; ok {
+		return budget
+	}
+	return o.LegBudget
 }
 
 // WithBacktickRemoval strips enclosing markdown fences once complete.

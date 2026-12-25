@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -205,6 +206,17 @@ func TestValidateRejectsALegEffortForAModelNotInTheChain(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"openai/gpt-4o"`)
 	assert.Contains(t, err.Error(), "not in the chain")
+}
+
+func TestValidateRejectsALegBudgetForAModelNotInTheChain(t *testing.T) {
+	t.Parallel()
+
+	err := Validate(
+		WithModel(testChatModel),
+		withTestProvider("https://example.invalid", testAPIKey),
+		WithLegBudgetFor("openai/gpt-4o", time.Second),
+	)
+	require.ErrorContains(t, err, `WithLegBudgetFor names model "openai/gpt-4o", which is not in the chain`)
 }
 
 func TestValidateAcceptsALegEffortForEveryModelInASet(t *testing.T) {
