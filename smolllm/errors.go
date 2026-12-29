@@ -220,20 +220,31 @@ var legLocalCodes = map[string]bool{
 	"invalid_api_key":       true,
 }
 
+// creditBalanceTooLow is how Anthropic words an exhausted API balance: a 400 with
+// type invalid_request_error and neither `param` nor `code`, so only the message
+// tells it from a malformed request.
+const creditBalanceTooLow = "credit balance is too low"
+
 // legLocalRejection reports whether a 400/422 body is an OpenAI-shaped error
-// whose `param` or `code` names something another leg may not share. Any other
-// body, including one that is not JSON, keeps the caller-fault reading.
+// whose `param` or `code` names something another leg may not share, or whose
+// message says this leg's account is out of credit. Any other body, including
+// one that is not JSON, keeps the caller-fault reading.
 func legLocalRejection(body string) bool {
 	var wire struct {
 		Error struct {
-			Param any `json:"param"`
-			Code  any `json:"code"`
+			Message any `json:"message"`
+			Param   any `json:"param"`
+			Code    any `json:"code"`
 		} `json:"error"`
 	}
 	if json.Unmarshal([]byte(body), &wire) != nil {
 		return false
 	}
-	// Either field may be null or, from some providers, a number.
+	// Any field may be null or, from some providers, a number.
+	if message, ok := wire.Error.Message.(string); ok &&
+		strings.Contains(strings.ToLower(message), creditBalanceTooLow) {
+		return true
+	}
 	if param, ok := wire.Error.Param.(string); ok && legLocalParams[param] {
 		return true
 	}

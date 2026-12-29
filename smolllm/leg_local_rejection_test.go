@@ -32,6 +32,11 @@ const openAIUnsupportedParameter = `{"error":{"message":"Unsupported parameter: 
 const openAIReasoningEffortRefusal = `{"error":{"message":"Function tools with reasoning_effort are not ` +
 	`supported","type":"invalid_request_error","param":"reasoning_effort","code":null}}`
 
+// Anthropic with an exhausted API balance, as CLIProxyAPI's tests quote it.
+const anthropicCreditBalanceTooLow = `{"type":"error","error":{"type":"invalid_request_error","message":` +
+	`"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade ` +
+	`or purchase credits."}}`
+
 func TestClassifyBadRequestBodies(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -43,6 +48,7 @@ func TestClassifyBadRequestBodies(t *testing.T) {
 		{"smolayer qoder not logged in", smolayerQoderLoggedOut, DispositionAdvance},
 		{"openai unsupported parameter", openAIUnsupportedParameter, DispositionAdvance},
 		{"openai reasoning_effort refusal", openAIReasoningEffortRefusal, DispositionAdvance},
+		{"anthropic credit balance too low", anthropicCreditBalanceTooLow, DispositionAdvance},
 		{"smolayer missing messages", smolayerNoMessages, DispositionAbort},
 	}
 	for _, tt := range tests {
